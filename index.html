@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rivals Aim Calibrator</title>
+<style>
+  :root{--bg:#0b0d12;--panel:#141821;--panel2:#1a1f2b;--line:#262d3d;--txt:#e6e9f2;--mut:#8b94ab;--acc:#ff3b5c;--ok:#35e08a;--warn:#ffc247}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{display:flex;align-items:center;gap:24px;padding:14px 24px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+  header h1{font-size:16px;margin:0;letter-spacing:.08em;text-transform:uppercase}
+  header h1 b{color:var(--acc)}
+  nav{display:flex;gap:4px}
+  nav button{background:none;border:0;color:var(--mut);padding:8px 14px;border-radius:8px;cursor:pointer;font:inherit;font-weight:600}
+  nav button.on{background:var(--panel2);color:var(--txt)}
+  .live{margin-left:auto;color:var(--mut);font-variant-numeric:tabular-nums}
+  .live b{color:var(--txt)}
+  main{max-width:1040px;margin:0 auto;padding:24px}
+  .tab{display:none}.tab.on{display:block}
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+  .g3{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .card h2{margin:0 0 4px;font-size:15px}
+  .card p{color:var(--mut);margin:4px 0 12px}
+  .note{background:#2a2110;border:1px solid #5b4514;color:#ffd98a;border-radius:10px;padding:10px 14px;margin-bottom:16px}
+  .tip{background:#0f2218;border:1px solid #1f5a39;color:#9af0c3;border-radius:10px;padding:10px 14px;margin-top:12px}
+  button.btn{background:var(--acc);color:#fff;border:0;padding:10px 16px;border-radius:9px;font:inherit;font-weight:700;cursor:pointer}
+  button.btn:hover{filter:brightness(1.1)}
+  button.ghost{background:var(--panel2);color:var(--txt);border:1px solid var(--line)}
+  .row{display:flex;gap:10px;align-items:center;margin:8px 0;flex-wrap:wrap}
+  .row label{flex:1;min-width:150px;color:var(--mut)}
+  input[type=number],select{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:7px 9px;font:inherit;width:130px}
+  input[type=color]{background:none;border:0;width:44px;height:30px;padding:0}
+  .stat{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}
+  .stat:last-child{border:0}.stat b{font-variant-numeric:tabular-nums}
+  .big{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{color:var(--mut);font-weight:600}
+  .best{color:var(--ok);font-weight:700}
+  #game{position:fixed;inset:0;background:#000;display:none;z-index:50;cursor:none}
+  #game canvas{width:100%;height:100%;display:block}
+  #hud{position:absolute;top:12px;left:0;right:0;display:flex;justify-content:center;gap:28px;color:#fff;font-weight:700;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000;pointer-events:none}
+  #msg{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(5,7,12,.82);cursor:default;text-align:center;padding:24px}
+  #msg h2{font-size:34px;margin:0}
+  #msg .sub{color:var(--mut);max-width:560px}
+  #msg .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;width:min(640px,90vw)}
+  #msg .stats div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
+  #msg .stats small{display:block;color:var(--mut)}
+  #msg .stats b{font-size:20px}
+  #msg .btns{display:flex;gap:10px}
+  svg.spark{width:100%;height:44px}
+  .cross-prev{background:#222a38;border-radius:10px;width:140px;height:140px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Rivals <b>Aim</b> Calibrator</h1>
+  <nav id="nav">
+    <button data-tab="train" class="on">Train</button>
+    <button data-tab="calibrate">Calibrate</button>
+    <button data-tab="settings">Settings</button>
+    <button data-tab="progress">Progress</button>
+  </nav>
+  <div class="live" id="live"></div>
+</header>
+
+<main>
+  <section class="tab on" id="tab-train">
+    <div class="note">Aim is only as good as your sens. Do <b>Calibrate → step 1</b> once so the app matches your real Marvel Rivals turn speed, then run the <b>Sens Finder</b> to find the sensitivity you actually perform best at.</div>
+    <div class="grid g3">
+      <div class="card"><h2>Sens Finder</h2><p>5 blind rounds of flicks at different sensitivities. Finds the sens where you hit targets fastest. Run it 2–3 times for a reliable answer.</p><button class="btn" data-drill="finder">Start (~1.5 min)</button></div>
+      <div class="card"><h2>Flick</h2><p>One target at a time, random angles. Trains big-flick accuracy and tells you if you over/undershoot.</p><button class="btn" data-drill="flick">Start (45 s)</button></div>
+      <div class="card"><h2>Gridshot</h2><p>Three targets on a wall. Pure click speed and target switching.</p><button class="btn" data-drill="grid">Start (45 s)</button></div>
+      <div class="card"><h2>Tracking</h2><p>Follow a moving target. Trains smooth, continuous aim for beams and sustained-fire heroes.</p><button class="btn" data-drill="track">Start (30 s)</button></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h2>How to improve fast</h2>
+      <p>1) Calibrate (once). 2) Sens Finder ×2. 3) Apply the sens it suggests in Rivals. 4) 10 minutes a day: Flick → Tracking → Gridshot. 5) Re-run Sens Finder after a week; don't change sens more than that.</p>
+      <p style="margin:0">Controls: <b>move mouse</b> to aim, <b>left click</b> to shoot/track, <b>right click</b> for ADS (if enabled in Settings), <b>Esc</b> to pause.</p>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-calibrate">
+    <div class="grid g2">
+      <div class="card">
+        <h2>Step 1 — Lock to real Rivals (yaw)</h2>
+        <p>Web sources disagree on Rivals' degrees-per-count, so measure it. In Rivals' Practice Range: put your cursor/crosshair on a landmark, put a ruler under your mouse, and slide until you've turned exactly 360° back to the landmark. Enter how many cm that took at your current in-game sens.</p>
+        <div class="row"><label>Rivals sens used</label><input type="number" id="c-sens" step="0.01"></div>
+        <div class="row"><label>Mouse DPI</label><input type="number" id="c-dpi" step="50"></div>
+        <div class="row"><label>Measured cm per 360°</label><input type="number" id="c-cm" step="0.1" placeholder="e.g. 38"></div>
+        <div class="row"><button class="btn" id="c-apply">Calibrate yaw</button><span id="c-out" style="color:var(--mut)"></span></div>
+        <div class="tip" id="c-pred"></div>
+      </div>
+      <div class="card">
+        <h2>Step 2 — Convert from another game</h2>
+        <p>Match your physical 360° distance (cm/360) from a game you're already good at.</p>
+        <div class="row"><label>Source game</label><select id="v-game"></select></div>
+        <div class="row"><label>Source sens</label><input type="number" id="v-sens" step="0.01" value="1"></div>
+        <div class="row"><label>Source DPI</label><input type="number" id="v-dpi" step="50" value="800"></div>
+        <div class="stat"><span>Source cm/360</span><b id="v-cm"></b></div>
+        <div class="stat"><span>Rivals sens (same cm/360, your DPI)</span><b id="v-out" class="big"></b></div>
+        <div class="row" style="margin-top:12px"><button class="btn ghost" id="v-apply">Use this sens</button></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px"><h2>Sens Finder result</h2><div id="finder-out"><p>No data yet. Run the Sens Finder from the Train tab.</p></div></div>
+    <div class="card" style="margin-top:16px"><h2>Mouse setup checklist (matters as much as sens)</h2>
+      <p style="margin:0">Windows pointer speed 6/11 and <b>Enhance pointer precision OFF</b>. Same in Rivals (no mouse acceleration). Use a fixed DPI (800 is a good base). Use a browser with raw input (Chrome/Edge) so this app gets unaccelerated counts. Pick the sens the Sens Finder recommends, then stick with it for at least a week.</p>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-settings">
+    <div class="grid g2">
+      <div class="card"><h2>Mouse &amp; view</h2><div id="set-main"></div>
+        <div class="stat"><span>Degrees per count</span><b id="s-dpc"></b></div>
+        <div class="stat"><span>cm per 360°</span><b id="s-cm"></b></div>
+        <div class="stat"><span>cm per 180°</span><b id="s-cm180"></b></div>
+      </div>
+      <div class="card"><h2>Targets</h2><div id="set-targets"></div><h2 style="margin-top:14px">ADS</h2><div id="set-ads"></div></div>
+      <div class="card"><h2>Crosshair</h2><div id="set-cross"></div><canvas id="cross-prev" class="cross-prev" width="280" height="280"></canvas></div>
+      <div class="card"><h2>Other</h2><div id="set-other"></div><div class="row"><button class="btn ghost" id="reset">Reset all settings</button><button class="btn ghost" id="clear-hist">Clear history</button></div></div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-progress">
+    <div class="grid g2" id="prog"></div>
+    <div class="card" style="margin-top:16px"><h2>Recent sessions</h2><div id="hist"></div></div>
+  </section>
+</main>
+
+<div id="game">
+  <canvas id="cv"></canvas>
+  <div id="hud"><span id="h-mode"></span><span id="h-time"></span><span id="h-score"></span><span id="h-acc"></span></div>
+  <div id="msg"></div>
+</div>
+
+<script>
+'use strict';
+/* ============ constants & persistence ============ */
+const GAMES = { // yaw = degrees per count at sensitivity 1
+  'Overwatch 2':   0.0066,
+  'Valorant':      0.07,
+  'CS2 / CS:GO':   0.022,
+  'Apex Legends':  0.022,
+  'Source / Quake':0.022,
+  'Marvel Rivals (current setting)': null
+};
+const DEF = {dpi:800,sens:3.0,yaw:0.0175,hfov:90,targetR:0.3,trackSpeed:30,
+  adsOn:false,adsMult:1,adsZoom:1.5,
+  crossColor:'#00ff66',crossSize:6,crossGap:4,crossThick:2,crossDot:true,sound:true};
+const KEY='aimcal.v1.';
+const load=(k,d)=>{try{const v=localStorage.getItem(KEY+k);return v?JSON.parse(v):d}catch(e){return d}};
+const store=(k,v)=>localStorage.setItem(KEY+k,JSON.stringify(v));
+const S=Object.assign({},DEF,load('settings',{}));
+let history=load('history',[]);
+let finderSamples=load('finder',[]);
+const $=s=>document.querySelector(s);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const rad=d=>d*Math.PI/180, deg=r=>r*180/Math.PI;
+const cm360=(sens,dpi,yaw)=>360/(sens*yaw)/dpi*2.54;
+const NOLOCK=/[?&]nolock/.test(location.search);
+
+/* ============ UI: tabs ============ */
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.id==='tab-'+b.dataset.tab));
+  if(b.dataset.tab==='progress')renderProgress();
+  if(b.dataset.tab==='calibrate')renderCalibrate();
+});
+
+/* ============ UI: settings ============ */
+const FIELDS={
+ 'set-main':[['dpi','Mouse DPI',100,32000,50],['sens','Rivals sensitivity',0.01,100,0.01],['yaw','Yaw (° per count @ sens 1)',0.001,0.2,0.0001],['hfov','Horizontal FOV (°)',40,130,1]],
+ 'set-targets':[['targetR','Target radius (m, at 15 m)',0.1,1.5,0.05],['trackSpeed','Tracking speed (°/s)',5,120,1]],
+ 'set-ads':[['adsOn','Enable ADS (right mouse)',0,0,0,'check'],['adsMult','ADS sens multiplier',0.1,3,0.05],['adsZoom','ADS zoom (×)',1,6,0.1]],
+ 'set-cross':[['crossColor','Color',0,0,0,'color'],['crossSize','Arm length',0,30,1],['crossGap','Gap',0,20,1],['crossThick','Thickness',1,8,1],['crossDot','Center dot',0,0,0,'check']],
+ 'set-other':[['sound','Hit sounds',0,0,0,'check']]
+};
+function buildSettings(){
+  for(const [id,list] of Object.entries(FIELDS)){
+    const box=$('#'+id);box.innerHTML='';
+    for(const [k,label,min,max,step,type] of list){
+      const row=document.createElement('div');row.className='row';
+      const l=document.createElement('label');l.textContent=label;row.append(l);
+      const i=document.createElement('input');
+      if(type==='check'){i.type='checkbox';i.checked=!!S[k];i.onchange=()=>{S[k]=i.checked;commit()}}
+      else if(type==='color'){i.type='color';i.value=S[k];i.oninput=()=>{S[k]=i.value;commit()}}
+      else{i.type='number';i.min=min;i.max=max;i.step=step;i.value=S[k];i.onchange=()=>{const v=parseFloat(i.value);if(isFinite(v)){S[k]=clamp(v,min,max)};i.value=S[k];commit()}}
+      row.append(i);box.append(row);
+    }
+  }
+}
+function commit(){store('settings',S);renderDerived();drawCrossPreview()}
+function renderDerived(){
+  $('#s-dpc').textContent=(S.sens*S.yaw).toFixed(5)+'°';
+  const c=cm360(S.sens,S.dpi,S.yaw);
+  $('#s-cm').textContent=c.toFixed(1)+' cm';
+  $('#s-cm180').textContent=(c/2).toFixed(1)+' cm';
+  $('#live').innerHTML=`<b>${c.toFixed(1)}</b> cm/360 · sens <b>${(+S.sens).toFixed(2)}</b> · ${S.dpi} DPI · FOV ${S.hfov}`;
+}
+function drawCrossPreview(){
+  const c=$('#cross-prev'),x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);
+  x.save();x.translate(c.width/2,c.height/2);x.scale(2,2);paintCross(x,0,0);x.restore();
+}
+$('#reset').onclick=()=>{if(confirm('Reset all settings to defaults?')){Object.assign(S,DEF);commit();buildSettings()}};
+$('#clear-hist').onclick=()=>{if(confirm('Clear session history and Sens Finder data?')){history=[];finderSamples=[];store('history',history);store('finder',finderSamples);renderProgress();renderCalibrate()}};
+
+/* ============ UI: calibrate ============ */
+function renderCalibrate(){
+  $('#c-sens').value=S.sens;$('#c-dpi').value=S.dpi;
+  $('#c-pred').innerHTML=`With yaw <b>${S.yaw}</b>, sens <b>${S.sens}</b> and <b>${S.dpi}</b> DPI, a full 360° should take <b>${cm360(S.sens,S.dpi,S.yaw).toFixed(1)} cm</b> in Rivals. If your ruler says otherwise, enter it above and the app corrects its yaw.`;
+  const sel=$('#v-game');if(!sel.options.length){for(const g of Object.keys(GAMES))sel.add(new Option(g,g))}
+  convert();renderFinder();
+}
+$('#c-apply').onclick=()=>{
+  const sens=parseFloat($('#c-sens').value),dpi=parseFloat($('#c-dpi').value),cm=parseFloat($('#c-cm').value);
+  if(!(sens>0&&dpi>0&&cm>0)){$('#c-out').textContent='Fill in all three numbers.';return}
+  const yaw=360/(cm/2.54*dpi*sens);
+  S.yaw=+yaw.toFixed(5);S.sens=sens;S.dpi=dpi;commit();buildSettings();renderCalibrate();
+  $('#c-out').textContent=`Yaw set to ${S.yaw}° per count.`;
+};
+function srcYaw(){const g=$('#v-game').value;return GAMES[g]===null?S.yaw:GAMES[g]}
+function convert(){
+  const ss=parseFloat($('#v-sens').value),sd=parseFloat($('#v-dpi').value);
+  if(!(ss>0&&sd>0)){return}
+  const c=cm360(ss,sd,srcYaw());
+  const rivals=360/(c/2.54*S.dpi*S.yaw); // sens that gives same cm/360 at current DPI
+  $('#v-cm').textContent=c.toFixed(1)+' cm';
+  $('#v-out').textContent=rivals.toFixed(3);
+  $('#v-apply').dataset.v=rivals;
+}
+['#v-game','#v-sens','#v-dpi'].forEach(s=>$(s).addEventListener('input',convert));
+$('#v-apply').onclick=()=>{const v=parseFloat($('#v-apply').dataset.v);if(v>0){S.sens=+v.toFixed(3);commit();buildSettings();renderCalibrate()}};
+
+/* ============ Sens finder maths ============ */
+function fitFinder(){
+  // cost(ms per hit) vs ln(sens): quadratic least squares
+  const pts=finderSamples.slice(-80).map(s=>({x:Math.log(s.sens),y:s.cost}));
+  const xs=[...new Set(pts.map(p=>p.x.toFixed(3)))];
+  if(pts.length<5||xs.length<3)return null;
+  const x0=pts.reduce((a,p)=>a+p.x,0)/pts.length;
+  let Sx=[0,0,0,0,0],Sy=[0,0,0];
+  for(const p of pts){const x=p.x-x0;let xp=1;for(let i=0;i<5;i++){Sx[i]+=xp;if(i<3)Sy[i]+=xp*p.y;xp*=x}}
+  const A=[[Sx[4],Sx[3],Sx[2]],[Sx[3],Sx[2],Sx[1]],[Sx[2],Sx[1],Sx[0]]],B=[Sy[2],Sy[1],Sy[0]];
+  const sol=solve3(A,B);if(!sol)return null;
+  const [a,b,c]=sol;
+  const lo=Math.min(...pts.map(p=>p.x))-x0,hi=Math.max(...pts.map(p=>p.x))-x0;
+  let xm;
+  if(a>1e-6){xm=clamp(-b/(2*a),lo,hi)}else{ // no curvature: pick best tested point
+    const best=pts.reduce((m,p)=>p.y<m.y?p:m);xm=best.x-x0}
+  return {sens:Math.exp(xm+x0),convex:a>1e-6,n:pts.length};
+}
+function solve3(A,B){
+  const M=A.map((r,i)=>[...r,B[i]]);
+  for(let i=0;i<3;i++){let p=i;for(let r=i+1;r<3;r++)if(Math.abs(M[r][i])>Math.abs(M[p][i]))p=r;
+    if(Math.abs(M[p][i])<1e-12)return null;[M[i],M[p]]=[M[p],M[i]];
+    for(let r=0;r<3;r++)if(r!==i){const f=M[r][i]/M[i][i];for(let c=i;c<4;c++)M[r][c]-=f*M[i][c]}}
+  return M.map((r,i)=>r[3]/r[i]);
+}
+function renderFinder(){
+  const box=$('#finder-out');
+  if(!finderSamples.length){box.innerHTML='<p>No data yet. Run the Sens Finder from the Train tab.</p>';return}
+  const by={};for(const s of finderSamples){const k=s.sens.toFixed(2);(by[k]=by[k]||[]).push(s.cost)}
+  const rows=Object.entries(by).sort((a,b)=>a[0]-b[0]).map(([k,v])=>[+k,v.reduce((a,b)=>a+b,0)/v.length,v.length]);
+  const best=Math.min(...rows.map(r=>r[1]));
+  const fit=fitFinder();
+  let h='<table><tr><th>Sens</th><th>cm/360</th><th>Avg ms / hit</th><th>Rounds</th></tr>'+rows.map(r=>`<tr><td>${r[0].toFixed(2)}</td><td>${cm360(r[0],S.dpi,S.yaw).toFixed(1)}</td><td class="${r[1]===best?'best':''}">${Math.round(r[1])}</td><td>${r[2]}</td></tr>`).join('')+'</table>';
+  if(fit){
+    h+=`<div class="tip">Suggested sensitivity: <b class="big">${fit.sens.toFixed(2)}</b> (${cm360(fit.sens,S.dpi,S.yaw).toFixed(1)} cm/360) <button class="btn" id="f-apply" style="margin-left:12px">Apply</button><br><small>${fit.convex?'Based on a curve fit over '+fit.n+' rounds.':'Curve is flat so far, showing your best tested sens. Run more rounds.'} Results are noisy: trust it after 3+ runs, and only change sens in Rivals once.</small></div>`;
+  }else h+='<p>Run at least two Sens Finder sessions to get a suggestion.</p>';
+  box.innerHTML=h;
+  const ap=$('#f-apply');if(ap)ap.onclick=()=>{S.sens=+fit.sens.toFixed(2);commit();buildSettings();renderCalibrate()};
+}
+
+/* ============ UI: progress ============ */
+const MODE_NAME={grid:'Gridshot',flick:'Flick',track:'Tracking',finder:'Sens Finder'};
+function renderProgress(){
+  const box=$('#prog');box.innerHTML='';
+  for(const m of ['flick','grid','track']){
+    const h=history.filter(x=>x.mode===m);
+    const card=document.createElement('div');card.className='card';
+    let best=h.length?Math.max(...h.map(x=>x.score)):0;
+    const last=h.slice(-20);
+    let svg='';
+    if(last.length>1){const mx=Math.max(...last.map(x=>x.score)),mn=Math.min(...last.map(x=>x.score));
+      const pts=last.map((x,i)=>`${(i/(last.length-1)*300).toFixed(1)},${(40-(mx===mn?0.5:(x.score-mn)/(mx-mn))*36-2).toFixed(1)}`).join(' ');
+      svg=`<svg class="spark" viewBox="0 0 300 44" preserveAspectRatio="none"><polyline fill="none" stroke="#ff3b5c" stroke-width="2" points="${pts}"/></svg>`}
+    card.innerHTML=`<h2>${MODE_NAME[m]}</h2><div class="stat"><span>Sessions</span><b>${h.length}</b></div><div class="stat"><span>Best</span><b class="best">${best}</b></div><div class="stat"><span>Last 5 avg</span><b>${h.length?Math.round(h.slice(-5).reduce((a,x)=>a+x.score,0)/Math.min(5,h.length)):0}</b></div>${svg}`;
+    box.append(card);
+  }
+  const hb=$('#hist');
+  hb.innerHTML=history.length?'<table><tr><th>When</th><th>Mode</th><th>Score</th><th>Acc</th><th>Detail</th><th>cm/360</th></tr>'+history.slice(-15).reverse().map(x=>`<tr><td>${new Date(x.t).toLocaleString()}</td><td>${MODE_NAME[x.mode]}</td><td>${x.score}</td><td>${x.acc==null?'–':Math.round(x.acc*100)+'%'}</td><td>${x.detail||''}</td><td>${x.cm?x.cm.toFixed(1):''}</td></tr>`).join('')+'</table>':'<p>No sessions yet.</p>';
+}
+
+/* ============ Game engine ============ */
+const cv=$('#cv'),ctx=cv.getContext('2d');
+let W=0,H=0;
+function resize(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',resize);
+
+let G=null;              // active session
+let yaw=0,pitch=0;       // degrees
+let ads=false;
+const D=15;              // wall distance for targets (m)
+const EYE_FLOOR=-1.7;
+const locked=()=>NOLOCK||document.pointerLockElement===cv;
+
+function effSens(){return S.sens*(G?G.mult:1)*(ads&&S.adsOn?S.adsMult:1)}
+function curFov(){const h=rad(S.hfov)/2;return 2*Math.atan(Math.tan(h)/(ads&&S.adsOn?S.adsZoom:1))}
+
+document.addEventListener('mousemove',e=>{
+  if(!G||G.paused||!locked())return;
+  const k=effSens()*S.yaw;
+  yaw+=e.movementX*k;
+  pitch=clamp(pitch-e.movementY*k,-89,89);
+  if(yaw>180)yaw-=360;if(yaw<-180)yaw+=360;
+});
+document.addEventListener('mousedown',e=>{
+  if(!G||G.paused||!locked())return;
+  if(e.button===0){G.fire=true;if(G.state==='run')shoot();else if(G.state==='between')nextRound()}
+  if(e.button===2)ads=true;
+});
+document.addEventListener('mouseup',e=>{if(e.button===0&&G)G.fire=false;if(e.button===2)ads=false});
+document.addEventListener('contextmenu',e=>{if(G)e.preventDefault()});
+document.addEventListener('pointerlockchange',()=>{
+  if(G&&G.state!=='done'&&!locked()&&!G.paused)pause();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&G&&NOLOCK&&!G.paused&&G.state!=='done')pause()});
+
+function pause(){
+  G.paused=true;G.fire=false;ads=false;
+  showMsg(`<h2>Paused</h2><div class="sub">Your timer is stopped.</div><div class="btns"><button class="btn" id="m-res">Resume</button><button class="btn ghost" id="m-quit">Quit drill</button></div>`);
+  $('#m-res').onclick=()=>{lock();G.paused=false;hideMsg()};
+  $('#m-quit').onclick=quit;
+}
+function lock(){
+  if(NOLOCK)return;
+  const p=cv.requestPointerLock({unadjustedMovement:true});
+  if(p&&p.catch)p.catch(()=>{cv.requestPointerLock()});
+}
+function quit(){G=null;ads=false;if(document.pointerLockElement)document.exitPointerLock();$('#game').style.display='none';hideMsg()}
+function showMsg(html){const m=$('#msg');m.innerHTML=html;m.style.display='flex'}
+function hideMsg(){$('#msg').style.display='none'}
+
+/* ---------- drills ---------- */
+const DRILLS={
+  grid:{dur:45,name:'Gridshot'},
+  flick:{dur:45,name:'Flick'},
+  track:{dur:30,name:'Tracking'},
+  finder:{dur:0,name:'Sens Finder'}
+};
+function startDrill(kind){
+  resize();
+  $('#game').style.display='block';
+  yaw=0;pitch=0;ads=false;
+  G={kind,state:'countdown',cd:3,time:0,paused:false,fire:false,mult:1,
+     hits:0,miss:0,targets:[],costs:[],bias:[],fx:[],
+     onT:0,errSum:0,errN:0,last:null,lastAz:0,roundIdx:0,rounds:[],roundHits:0,roundLog:[],tn:0};
+  if(kind==='finder'){
+    const base=[0.75,0.87,1,1.15,1.33];
+    G.rounds=base.sort(()=>Math.random()-.5);
+    G.mult=G.rounds[0];
+  }
+  lock();
+  hideMsg();
+  last=performance.now();
+}
+document.querySelectorAll('[data-drill]').forEach(b=>b.onclick=()=>startDrill(b.dataset.drill));
+
+function spawnTarget(){
+  const r=S.targetR;
+  if(G.kind==='grid'){
+    // 5x3 grid of slots; keep 3 live
+    const used=new Set(G.targets.map(t=>t.slot));
+    let slot;do{slot=Math.floor(Math.random()*15)}while(used.has(slot));
+    const col=slot%5,row=Math.floor(slot/5);
+    G.targets.push({slot,az:(col-2)*11,el:(row-1)*9+2,r,born:G.time});
+  }else if(G.kind==='flick'||G.kind==='finder'){
+    const prev=G.last?{az:G.last.az,el:G.last.el}:{az:yaw,el:pitch};
+    let az,el,tries=0;
+    do{const dist=rnd(25,85)*(Math.random()<.5?-1:1);az=prev.az+dist;tries++}while(Math.abs(az)>110&&tries<20);
+    az=clamp(az,-110,110);el=rnd(-12,15);
+    const t={az,el,r,born:G.time,start:{yaw:yaw,pitch:pitch},first:false};
+    G.targets.push(t);
+  }else if(G.kind==='track'){
+    G.targets.push({az:0,el:5,r,born:G.time,vx:S.trackSpeed,vy:0,turn:0});
+  }
+}
+function tdir(t){const a=rad(t.az),e=rad(t.el);return [Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e)]}
+function viewDir(){const a=rad(yaw),e=rad(pitch);return [Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e)]}
+function angTo(t){const v=viewDir(),d=tdir(t);return deg(Math.acos(clamp(v[0]*d[0]+v[1]*d[1]+v[2]*d[2],-1,1)))}
+const angRad=t=>deg(Math.asin(Math.min(1,t.r/D)));
+
+function shoot(){
+  // first click on a flick target records overshoot bias
+  let hit=null,bestA=1e9;
+  for(const t of G.targets){const a=angTo(t);if(a<=angRad(t)&&a<bestA){hit=t;bestA=a}}
+  if(G.kind==='flick'||G.kind==='finder'){
+    const t=G.targets[0];
+    if(t&&!t.first){
+      t.first=true;
+      const vx=t.az-t.start.yaw,vy=t.el-t.start.pitch,len=Math.hypot(vx,vy);
+      if(len>15){const prog=((yaw-t.start.yaw)*vx+(pitch-t.start.pitch)*vy)/len;G.bias.push((prog-len)/len)}
+    }
+  }
+  if(hit){
+    G.hits++;G.roundHits++;G.last=hit;
+    if(G.kind!=='track'){G.costs.push((G.time-hit.born)*1000)}
+    G.targets.splice(G.targets.indexOf(hit),1);
+    G.fx.push({az:hit.az,el:hit.el,r:hit.r,age:0});
+    beep(880,.05);
+    if(G.kind==='finder'){G.roundLog.push((G.time-hit.born)*1000);
+      if(G.roundHits>=12){endRound();return}}
+    spawnTarget();
+  }else{G.miss++;beep(180,.06)}
+}
+
+function beep(f,d){
+  if(!S.sound)return;
+  try{window._ac=window._ac||new AudioContext();const o=_ac.createOscillator(),g=_ac.createGain();
+    o.frequency.value=f;g.gain.value=.05;o.connect(g);g.connect(_ac.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,_ac.currentTime+d);o.stop(_ac.currentTime+d)}catch(e){}
+}
+
+/* ---------- finder rounds ---------- */
+function endRound(){
+  const avg=G.roundLog.reduce((a,b)=>a+b,0)/G.roundLog.length;
+  finderSamples.push({sens:+(S.sens*G.mult).toFixed(3),cost:avg,t:Date.now()});
+  store('finder',finderSamples);
+  G.roundLog=[];G.roundHits=0;G.targets=[];G.last=null;G.roundIdx++;
+  if(G.roundIdx>=G.rounds.length){finish();return}
+  G.state='between';
+  showMsg(`<h2>Round ${G.roundIdx} of ${G.rounds.length} done</h2><div class="sub">Sens is hidden on purpose so you don't bias yourself. Re-center, then click to start the next round.</div>`);
+}
+function nextRound(){
+  hideMsg();G.mult=G.rounds[G.roundIdx];yaw=0;pitch=0;G.state='countdown';G.cd=2;G.targets=[];
+}
+
+/* ---------- update loop ---------- */
+let last=performance.now();
+function update(dt){
+  if(G.state==='countdown'){
+    G.cd-=dt;
+    if(G.cd<=0){G.state='run';G.time=0;G.targets=[];G.last=null;
+      if(G.kind==='grid'){for(let i=0;i<3;i++)spawnTarget()}else spawnTarget()}
+    return;
+  }
+  if(G.state!=='run')return;
+  G.time+=dt;
+  for(const f of G.fx)f.age+=dt;G.fx=G.fx.filter(f=>f.age<.25);
+  if(G.kind==='track'){
+    const t=G.targets[0];
+    if(t){
+      t.turn-=dt;
+      if(t.turn<=0){t.turn=rnd(.35,1.1);const s=S.trackSpeed,a=rnd(0,Math.PI*2),dir=Math.random()<.65?(t.vx>0?-1:1):(t.vx>0?1:-1);
+        t.vx=dir*s*rnd(.55,1);t.vy=Math.sin(a)*s*.25}
+      t.az+=t.vx*dt;t.el+=t.vy*dt;
+      if(t.az>40){t.az=40;t.vx=-Math.abs(t.vx)}if(t.az<-40){t.az=-40;t.vx=Math.abs(t.vx)}
+      if(t.el>20){t.el=20;t.vy=-Math.abs(t.vy)}if(t.el<-8){t.el=-8;t.vy=Math.abs(t.vy)}
+      const a=angTo(t);G.errSum+=a*dt;G.errN+=dt;if(a<=angRad(t))G.onT+=dt;
+      if(G.fire&&a<=angRad(t)&&Math.floor(G.time*20)!==G.tn){G.tn=Math.floor(G.time*20);beep(500,.02)}
+    }
+  }
+  if(G.kind!=='finder'&&G.time>=DRILLS[G.kind].dur)finish();
+}
+
+/* ---------- results ---------- */
+function median(a){if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return s[s.length>>1]}
+function finish(){
+  G.state='done';ads=false;
+  if(document.pointerLockElement)document.exitPointerLock();
+  const k=G.kind,cm=cm360(S.sens,S.dpi,S.yaw);
+  let score,acc=null,detail='',stats='',advice='';
+  if(k==='track'){
+    const pct=G.onT/G.time;score=Math.round(pct*1000);detail=`${(pct*100).toFixed(1)}% on target, avg err ${(G.errSum/G.errN).toFixed(2)}°`;
+    stats=`<div><small>On target</small><b>${(pct*100).toFixed(1)}%</b></div><div><small>Avg error</small><b>${(G.errSum/G.errN).toFixed(2)}°</b></div><div><small>Score</small><b>${score}</b></div>`;
+    advice='Tracking score depends on speed and target size in Settings. Compare like with like, and look for a sens where your on-target % peaks.';
+  }else if(k==='finder'){
+    const fit=fitFinder();score=Math.round(1e5/ (G.costs.reduce((a,b)=>a+b,0)/Math.max(1,G.costs.length)));
+    detail=fit?`suggested sens ${fit.sens.toFixed(2)}`:'need more rounds';
+    acc=G.hits/Math.max(1,G.hits+G.miss);
+    stats=`<div><small>Accuracy</small><b>${Math.round(acc*100)}%</b></div><div><small>Median ms/hit</small><b>${Math.round(median(G.costs))}</b></div><div><small>Suggested sens</small><b>${fit?fit.sens.toFixed(2):'–'}</b></div>`;
+    advice=fit?`Suggested: <b>${fit.sens.toFixed(2)}</b> (${cm360(fit.sens,S.dpi,S.yaw).toFixed(1)} cm/360). Apply it in the Calibrate tab. Run the finder again to tighten the estimate.`:'Run the Sens Finder at least twice to get a recommendation (it needs 5+ rounds across 3+ sensitivities).';
+  }else{
+    const n=G.hits+G.miss;acc=n?G.hits/n:0;const mc=median(G.costs);
+    score=Math.round(G.hits*10*acc*acc);
+    detail=`${G.hits} hits, median ${Math.round(mc)} ms`;
+    stats=`<div><small>Hits</small><b>${G.hits}</b></div><div><small>Accuracy</small><b>${Math.round(acc*100)}%</b></div><div><small>Median ms/hit</small><b>${Math.round(mc)}</b></div><div><small>Score</small><b>${score}</b></div>`;
+    if(k==='flick'&&G.bias.length>=8){
+      const b=G.bias.reduce((a,c)=>a+c,0)/G.bias.length;
+      stats+=`<div><small>Flick bias</small><b>${b>0?'+':''}${(b*100).toFixed(1)}%</b></div>`;
+      if(b>0.04)advice=`You overshoot flicks by ~${(b*100).toFixed(0)}%. Your sens is likely a little high, try ~${(S.sens/(1+b*.5)).toFixed(2)} (and confirm with the Sens Finder).`;
+      else if(b<-0.04)advice=`You undershoot flicks by ~${(-b*100).toFixed(0)}%. Your sens is likely a little low, try ~${(S.sens/(1+b*.5)).toFixed(2)} (and confirm with the Sens Finder).`;
+      else advice='Flick distance is well calibrated (bias within ±4%). Work on consistency and speed rather than changing sens.';
+    }
+  }
+  history.push({t:Date.now(),mode:k,score,acc,detail,cm});
+  store('history',history);
+  const prev=history.filter(x=>x.mode===k&&x!==history[history.length-1]);
+  const pb=prev.length?Math.max(...prev.map(x=>x.score)):0;
+  const isPB=k!=='finder'&&score>pb;
+  showMsg(`<h2>${DRILLS[k].name} complete${isPB?' · new best!':''}</h2><div class="stats">${stats}</div><div class="sub">${advice}</div><div class="btns"><button class="btn" id="m-again">Again</button><button class="btn ghost" id="m-back">Back to menu</button></div>`);
+  $('#m-again').onclick=()=>startDrill(k);
+  $('#m-back').onclick=()=>{quit();renderFinder();renderProgress()};
+}
+
+/* ---------- rendering ---------- */
+function toCam(x,y,z){
+  const a=rad(yaw),p=rad(pitch),ca=Math.cos(a),sa=Math.sin(a),cp=Math.cos(p),sp=Math.sin(p);
+  const x1=x*ca-z*sa,z1=x*sa+z*ca;
+  return [x1,y*cp-z1*sp,y*sp+z1*cp];
+}
+let F=1;
+function sx(c){return W/2+F*c[0]/c[2]}
+function sy(c){return H/2-F*c[1]/c[2]}
+const NEAR=.05;
+function seg(a,b){
+  let A=toCam(...a),B=toCam(...b);
+  if(A[2]<NEAR&&B[2]<NEAR)return;
+  if(A[2]<NEAR){const t=(NEAR-A[2])/(B[2]-A[2]);A=[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,NEAR]}
+  else if(B[2]<NEAR){const t=(NEAR-B[2])/(A[2]-B[2]);B=[B[0]+(A[0]-B[0])*t,B[1]+(A[1]-B[1])*t,NEAR]}
+  ctx.moveTo(sx(A),sy(A));ctx.lineTo(sx(B),sy(B));
+}
+function drawWorld(){
+  const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0d1220');g.addColorStop(.5,'#161c30');g.addColorStop(1,'#0c0f18');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.lineWidth=1;ctx.strokeStyle='rgba(120,140,200,.22)';ctx.beginPath();
+  const R=40,top=16;
+  for(let i=-R;i<=R;i+=4){seg([i,EYE_FLOOR,-R],[i,EYE_FLOOR,R]);seg([-R,EYE_FLOOR,i],[R,EYE_FLOOR,i])}
+  for(let i=-R;i<=R;i+=4){
+    seg([i,EYE_FLOOR,R],[i,top,R]);seg([i,EYE_FLOOR,-R],[i,top,-R]);
+    seg([R,EYE_FLOOR,i],[R,top,i]);seg([-R,EYE_FLOOR,i],[-R,top,i]);
+  }
+  for(const h of [2,6,10,14]){
+    seg([-R,h,R],[R,h,R]);seg([-R,h,-R],[R,h,-R]);seg([R,h,-R],[R,h,R]);seg([-R,h,-R],[-R,h,R]);
+  }
+  ctx.stroke();
+}
+function drawTarget(t,col,alpha){
+  const d=tdir(t),c=toCam(d[0]*D,d[1]*D,d[2]*D);
+  if(c[2]<NEAR)return;
+  const x=sx(c),y=sy(c),r=F*t.r/c[2];
+  const g=ctx.createRadialGradient(x-r*.3,y-r*.3,r*.1,x,y,r);
+  g.addColorStop(0,'#ffb4c0');g.addColorStop(1,col);
+  ctx.globalAlpha=alpha;ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+  ctx.lineWidth=2;ctx.strokeStyle='rgba(255,255,255,.6)';ctx.stroke();ctx.globalAlpha=1;
+}
+function paintCross(c,cx,cy){
+  const {crossSize:L,crossGap:g,crossThick:t,crossColor:col}=S;
+  const rects=[];
+  if(L>0){rects.push([cx-t/2,cy-g-L,t,L],[cx-t/2,cy+g,t,L],[cx-g-L,cy-t/2,L,t],[cx+g,cy-t/2,L,t])}
+  if(S.crossDot)rects.push([cx-t/2,cy-t/2,t,t]);
+  c.fillStyle='rgba(0,0,0,.85)';for(const r of rects)c.fillRect(r[0]-1,r[1]-1,r[2]+2,r[3]+2);
+  c.fillStyle=col;for(const r of rects)c.fillRect(...r);
+}
+function render(){
+  F=(W/2)/Math.tan(curFov()/2);
+  drawWorld();
+  if(G&&(G.state==='run'||G.state==='countdown')){
+    for(const t of G.targets){
+      const on=G.kind==='track'&&angTo(t)<=angRad(t);
+      drawTarget(t,on?'#35e08a':'#ff3b5c',1);
+    }
+    for(const f of G.fx){const d=tdir(f),c=toCam(d[0]*D,d[1]*D,d[2]*D);if(c[2]>NEAR){
+      const r=F*f.r/c[2]*(1+f.age*5);ctx.strokeStyle=`rgba(255,255,255,${1-f.age/.25})`;ctx.lineWidth=3;ctx.beginPath();ctx.arc(sx(c),sy(c),r,0,7);ctx.stroke()}}
+  }
+  paintCross(ctx,W/2,H/2);
+  if(G&&G.state==='countdown'&&!G.paused){
+    ctx.fillStyle='#fff';ctx.font='700 72px system-ui';ctx.textAlign='center';
+    ctx.fillText(Math.ceil(G.cd),W/2,H/2-120);
+    ctx.font='600 18px system-ui';ctx.fillText(G.kind==='finder'?`Round ${G.roundIdx+1} of ${G.rounds.length}`:DRILLS[G.kind].name,W/2,H/2-86);
+  }
+  // HUD
+  if(G){
+    $('#h-mode').textContent=DRILLS[G.kind].name+(G.kind==='finder'?` · round ${Math.min(G.roundIdx+1,G.rounds.length)}/${G.rounds.length}`:'');
+    if(G.kind==='finder')$('#h-time').textContent=`${G.roundHits}/12`;
+    else $('#h-time').textContent=G.state==='run'?Math.max(0,DRILLS[G.kind].dur-G.time).toFixed(1)+'s':DRILLS[G.kind].dur+'s';
+    if(G.kind==='track'){$('#h-score').textContent=G.state==='run'&&G.time>0?`${(G.onT/G.time*100).toFixed(0)}% on target`:'';$('#h-acc').textContent=''}
+    else{$('#h-score').textContent=`Hits ${G.hits}`;const n=G.hits+G.miss;$('#h-acc').textContent=n?`Acc ${Math.round(G.hits/n*100)}%`:''}
+  }
+}
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(!G||$('#game').style.display!=='block')return;
+  if(!G.paused&&G.state!=='done')update(dt);
+  render();
+}
+
+/* ============ boot ============ */
+resize();buildSettings();renderDerived();drawCrossPreview();renderCalibrate();
+requestAnimationFrame(frame);
+// test hook (harmless in normal use)
+window.__aim={S,get G(){return G},get view(){return {yaw,pitch}},set view(v){yaw=v.yaw;pitch=v.pitch},startDrill,shoot,fitFinder,cm360,finderSamples};
+</script>
+</body>
+</html>
